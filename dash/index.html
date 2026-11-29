@@ -167,7 +167,7 @@ footer{font-size:12px;color:var(--ink3);text-align:center;margin-top:24px}
   <main class="wrap">
     <div class="bar">
       <div class="seg" id="range">
-        <button data-n="7">7일</button><button data-n="30">30일</button><button data-n="90">90일</button>
+        <button data-n="1">1일</button><button data-n="7">7일</button><button data-n="30">30일</button><button data-n="90">90일</button>
       </div>
       <div class="stamp num" id="stamp"></div>
     </div>
@@ -214,7 +214,8 @@ async function fetchGame(g, n) {
 }
 async function loadAll() {
   loading = true; $('#reload').classList.add('spin');
-  const res = await Promise.all(GAMES.map((g) => fetchGame(g, range)));
+  // 1일은 '어제' 비교가 필요해서 2일치를 받아요
+  const res = await Promise.all(GAMES.map((g) => fetchGame(g, Math.max(2, range))));
   GAMES.forEach((g, i) => { data[g.id] = res[i]; });
   loading = false; $('#reload').classList.remove('spin');
   const linked = res.filter((r) => r.err !== 'none');
@@ -246,6 +247,7 @@ $('#range').addEventListener('click', (e) => {
   const n = +e.target.dataset?.n; if (!n || n === range) return;
   range = n; store.set('dash.range', String(n)); syncRange(); loadAll();
 });
+function rangeLb() { return range === 1 ? '어제·오늘' : `${range}일`; }
 function syncRange() { for (const b of $('#range').children) b.setAttribute('aria-pressed', String(+b.dataset.n === range)); }
 
 // ── 그리기 ───────────────────────────
@@ -328,11 +330,11 @@ function renderGame(v, g) {
     ${tile('오늘 신규', fmt(t.new), delta(t.new, y.new))}
     ${tile('오늘 판 수', fmt(t.games), delta(t.games, y.games))}
     ${tile('D1 잔존', d1 == null ? '–' : d1.toFixed(1) + '<small>%</small>', d7 == null ? 'D7 –' : `D7 ${d7.toFixed(1)}%`)}
-    ${tile('광고 완주', adPct == null ? '–' : adPct.toFixed(1) + '<small>%</small>', '최근 7일')}
+    ${tile('광고 완주', adPct == null ? '–' : adPct.toFixed(1) + '<small>%</small>', range === 1 ? '어제·오늘' : '최근 7일')}
     ${tile('매칭 성공', matchPct == null ? '–' : matchPct.toFixed(1) + '<small>%</small>', wait == null ? '대기 –' : `평균 대기 ${wait.toFixed(1)}초`)}
   </div>`);
 
-  card(v, 'DAU', `${range}일`, (el) => lineChart(el, days.map((x) => ({ x: x.day, y: x.dau })), 'DAU'));
+  card(v, 'DAU', rangeLb(), (el) => lineChart(el, days.map((x) => ({ x: x.day, y: x.dau })), 'DAU'));
   // 판 종류를 나눠 주는 게임(TERRA FRONT): PVP(사람끼리)·PVP(채움 봇)·친구 대전·봇전
   const split4 = days.some((x) => x.games_friend != null);
   const GS = split4 ? [
@@ -347,7 +349,7 @@ function renderGame(v, g) {
   card(v, '판 수', split4 ? '끝난 판 기준 · 종류별' : '사람 대전 · 그 외', (el) => barChart(el, days, GS), legend(GS.map((s) => [s.name, s.c])));
 
   const two = document.createElement('div'); two.className = 'two'; v.appendChild(two);
-  card(two, '신규', `${range}일`, (el) => barChart(el, days, [{ k: 'new', name: '신규', c: 'var(--s1)' }]));
+  card(two, '신규', rangeLb(), (el) => barChart(el, days, [{ k: 'new', name: '신규', c: 'var(--s1)' }]));
   card(two, '광고', '보상형 끝까지 본 수', (el) => barChart(el, days, [{ k: 'ad_earned', name: '끝까지', c: 'var(--s3)' }, { k: (x) => Math.max(0, x.ad_show - x.ad_earned), name: '중간 이탈', c: 'var(--s2)' }]),
     legend([['끝까지', 'var(--s3)'], ['중간 이탈', 'var(--s2)']]));
 
