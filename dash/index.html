@@ -320,7 +320,9 @@ function renderGame(v, g) {
   }
   const d = r.d, t = today(d), y = prev(d), days = d.days, last7 = days.slice(-7);
   const d1 = avgW(d.retention.slice(0, 14), 'd1'), d7 = avgW(d.retention.slice(0, 21), 'd7');
-  const adPct = rate(last7, 'ad_earned', 'ad_show');
+  // 완주율은 실제로 뜬 광고 기준(못 불러온 건 뺌). ad_fail 없는 게임은 0
+  const adFail = (x) => x.ad_fail || 0;
+  const adPct = rate(last7.map((x) => ({ e: x.ad_earned, s: (x.ad_show || 0) - adFail(x) })), 'e', 's');
   const mw = last7.filter((x) => x.match_pct != null);
   const matchPct = mw.length ? mw.reduce((s, x) => s + x.match_pct, 0) / mw.length : null;
   const waits = last7.filter((x) => x.wait_sec != null);
@@ -350,8 +352,13 @@ function renderGame(v, g) {
 
   const two = document.createElement('div'); two.className = 'two'; v.appendChild(two);
   card(two, '신규', rangeLb(), (el) => barChart(el, days, [{ k: 'new', name: '신규', c: 'var(--s1)' }]));
-  card(two, '광고', '보상형 끝까지 본 수', (el) => barChart(el, days, [{ k: 'ad_earned', name: '끝까지', c: 'var(--s3)' }, { k: (x) => Math.max(0, x.ad_show - x.ad_earned), name: '중간 이탈', c: 'var(--s2)' }]),
-    legend([['끝까지', 'var(--s3)'], ['중간 이탈', 'var(--s2)']]));
+  // 2026-12-05: '못 불러옴'(광고 재고 없음·준비 안 됨)을 '중간 이탈'(보다가 닫음)과 나눔
+  const AS = [
+    { k: 'ad_earned', name: '끝까지', c: 'var(--s3)' },
+    { k: (x) => Math.max(0, x.ad_show - x.ad_earned - adFail(x)), name: '중간 이탈', c: 'var(--s2)' },
+    { k: adFail, name: '못 불러옴', c: 'var(--s4)' },
+  ];
+  card(two, '광고', '보상형 누른 수', (el) => barChart(el, days, AS), legend(AS.map((s) => [s.name, s.c])));
 
   // 잔존 표
   const rows = d.retention.slice(0, 14);
