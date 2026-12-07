@@ -348,7 +348,38 @@ function renderGame(v, g) {
     { k: 'games_pvp', name: '사람 대전', c: 'var(--s1)' },
     { k: (x) => Math.max(0, x.games - x.games_pvp), name: '그 외', c: 'var(--s2)' },
   ];
-  card(v, '판 수', split4 ? '종류별 · 웨이브는 시작한 판' : '사람 대전 · 그 외', (el) => barChart(el, days, GS), legend(GS.map((s) => [s.name, s.c])));
+  card(v, '판 수', split4 ? (days.some((x) => x.games_wave != null) ? '종류별 · 웨이브는 시작한 판' : '종류별') : '사람 대전 · 그 외', (el) => barChart(el, days, GS), legend(GS.map((s) => [s.name, s.c])));
+
+  // 판 방식별(알까기): 장기알·바둑알 × 아이템전·클래식. 판 수와 합이 같아요
+  if (days.some((x) => x.gm_baduk_items != null)) {
+    const MS = [
+      { k: 'gm_items', name: '장기알 아이템전', c: 'var(--s1)' },
+      { k: 'gm_classic', name: '장기알 클래식', c: 'var(--s4)' },
+      { k: 'gm_baduk_items', name: '바둑알 아이템전', c: 'var(--s2)' },
+      { k: 'gm_baduk_classic', name: '바둑알 클래식', c: 'var(--s5)' },
+    ];
+    card(v, '판 방식별', '장기알·바둑알 × 아이템전·클래식', (el) => barChart(el, days, MS), legend(MS.map((s) => [s.name, s.c])));
+    const bsum = (rows, k) => rows.reduce((a, x) => a + (x[k] || 0), 0);
+    const bg = bsum(last7, 'gm_baduk_items') + bsum(last7, 'gm_baduk_classic');
+    const allg = bg + bsum(last7, 'gm_items') + bsum(last7, 'gm_classic');
+    const bm = last7.filter((x) => x.match_pct_baduk != null);
+    const bmPct = bm.length ? bm.reduce((a, x) => a + x.match_pct_baduk, 0) / bm.length : null;
+    const T = d.totals || {};
+    const bt = document.createElement('div'); bt.className = 'two'; v.appendChild(bt);
+    card(bt, '바둑알 한 사람', '그날 바둑알 판을 끝낸 사람', (el) => barChart(el, days, [{ k: 'baduk_users', name: '바둑알', c: 'var(--s2)' }]));
+    card(bt, '바둑알', range === 1 ? '어제·오늘' : '최근 7일', (el) => {
+      el.innerHTML = `<div class="split-legend num">
+        <div><div class="lb">판 비중</div><div class="v">${allg ? (100 * bg / allg).toFixed(1) + '%' : '–'}</div></div>
+        <div><div class="lb">바둑알 판</div><div class="v">${fmt(bg)}</div></div>
+        <div><div class="lb">매칭 성공</div><div class="v">${pct(bmPct)}</div></div>
+      </div>
+      <div class="split-legend num" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--grid)">
+        <div><div class="lb">해 본 사람 누적</div><div class="v">${fmt(T.baduk_players)}</div></div>
+        <div><div class="lb">랭킹 판 한 사람</div><div class="v">${fmt(T.baduk_ranked)}</div></div>
+        <div><div class="lb">오늘 한 사람</div><div class="v">${fmt(t.baduk_users)}</div></div>
+      </div>`;
+    });
+  }
 
   const two = document.createElement('div'); two.className = 'two'; v.appendChild(two);
   card(two, '신규', rangeLb(), (el) => barChart(el, days, [{ k: 'new', name: '신규', c: 'var(--s1)' }]));
