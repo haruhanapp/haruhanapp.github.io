@@ -81,7 +81,7 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:col
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .demo{background:#3a2c10;color:#f2c56b}}
 
 .card{background:var(--card);border-radius:18px;box-shadow:var(--shadow);border:1px solid var(--line);padding:16px}
-.card + .card,.grid + .card,.card + .grid,.two + .card,.card + .two{margin-top:12px}
+.card + .card,.grid + .card,.card + .grid,.two + .card,.card + .two,.two + .two{margin-top:12px}
 .card h2{font-size:15px;margin:0;letter-spacing:-.2px}
 .card .sub{font-size:12px;color:var(--ink3);margin-top:2px}
 .card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:10px}
@@ -360,25 +360,32 @@ function renderGame(v, g) {
     ];
     card(v, '판 방식별', '장기알·바둑알 × 아이템전·클래식', (el) => barChart(el, days, MS), legend(MS.map((s) => [s.name, s.c])));
     const bsum = (rows, k) => rows.reduce((a, x) => a + (x[k] || 0), 0);
-    const bg = bsum(last7, 'gm_baduk_items') + bsum(last7, 'gm_baduk_classic');
-    const allg = bg + bsum(last7, 'gm_items') + bsum(last7, 'gm_classic');
-    const bm = last7.filter((x) => x.match_pct_baduk != null);
-    const bmPct = bm.length ? bm.reduce((a, x) => a + x.match_pct_baduk, 0) / bm.length : null;
     const T = d.totals || {};
-    const bt = document.createElement('div'); bt.className = 'two'; v.appendChild(bt);
-    card(bt, '바둑알 한 사람', '그날 바둑알 판을 끝낸 사람', (el) => barChart(el, days, [{ k: 'baduk_users', name: '바둑알', c: 'var(--s2)' }]));
-    card(bt, '바둑알', range === 1 ? '어제·오늘' : '최근 7일', (el) => {
-      el.innerHTML = `<div class="split-legend num">
-        <div><div class="lb">판 비중</div><div class="v">${allg ? (100 * bg / allg).toFixed(1) + '%' : '–'}</div></div>
-        <div><div class="lb">바둑알 판</div><div class="v">${fmt(bg)}</div></div>
-        <div><div class="lb">매칭 성공</div><div class="v">${pct(bmPct)}</div></div>
-      </div>
-      <div class="split-legend num" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--grid)">
-        <div><div class="lb">해 본 사람 누적</div><div class="v">${fmt(T.baduk_players)}</div></div>
-        <div><div class="lb">랭킹 판 한 사람</div><div class="v">${fmt(T.baduk_ranked)}</div></div>
-        <div><div class="lb">오늘 한 사람</div><div class="v">${fmt(t.baduk_users)}</div></div>
-      </div>`;
-    });
+    const avg = (k) => { const r = last7.filter((x) => x[k] != null); return r.length ? r.reduce((a, x) => a + x[k], 0) / r.length : null; };
+    const jg = bsum(last7, 'gm_items') + bsum(last7, 'gm_classic');
+    const bg = bsum(last7, 'gm_baduk_items') + bsum(last7, 'gm_baduk_classic');
+    const allg = jg + bg;
+    // 장기알·바둑알을 똑같은 틀로 나란히: 한 사람 그래프 + 숫자 카드
+    const STONES = [
+      { name: '장기알', g: jg, users: 'janggi_users', match: 'match_pct_janggi', players: 'janggi_players', ranked: 'janggi_ranked', c: 'var(--s1)' },
+      { name: '바둑알', g: bg, users: 'baduk_users', match: 'match_pct_baduk', players: 'baduk_players', ranked: 'baduk_ranked', c: 'var(--s2)' },
+    ];
+    for (const S of STONES) {
+      const row = document.createElement('div'); row.className = 'two'; v.appendChild(row);
+      card(row, `${S.name} 한 사람`, `그날 ${S.name} 판을 끝낸 사람`, (el) => barChart(el, days, [{ k: S.users, name: S.name, c: S.c }]));
+      card(row, S.name, range === 1 ? '어제·오늘' : '최근 7일', (el) => {
+        el.innerHTML = `<div class="split-legend num">
+          <div><div class="lb">판 비중</div><div class="v">${allg ? (100 * S.g / allg).toFixed(1) + '%' : '–'}</div></div>
+          <div><div class="lb">${S.name} 판</div><div class="v">${fmt(S.g)}</div></div>
+          <div><div class="lb">매칭 성공</div><div class="v">${pct(avg(S.match))}</div></div>
+        </div>
+        <div class="split-legend num" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--grid)">
+          <div><div class="lb">해 본 사람 누적</div><div class="v">${fmt(T[S.players])}</div></div>
+          <div><div class="lb">랭킹 판 한 사람</div><div class="v">${fmt(T[S.ranked])}</div></div>
+          <div><div class="lb">오늘 한 사람</div><div class="v">${fmt(t[S.users])}</div></div>
+        </div>`;
+      });
+    }
   }
 
   const two = document.createElement('div'); two.className = 'two'; v.appendChild(two);
