@@ -398,6 +398,31 @@ function renderGame(v, g) {
   ];
   card(two, '광고', '보상형 누른 수', (el) => barChart(el, days, AS), legend(AS.map((s) => [s.name, s.c])));
 
+  // 친구 초대·리뷰(2026-12-12): 초대 글 보냄 → 초대 적음 → 첫 판 끝(보상). 리뷰 창은 부른 수(띄울지는 스토어가 정함)
+  if (days.some((x) => x.ref_new != null)) {
+    const RS = [
+      { k: 'ref_send', name: '초대 보냄', c: 'var(--s2)' },
+      { k: 'ref_new', name: '초대로 들어옴', c: 'var(--s1)' },
+      { k: 'ref_ready', name: '첫 판 끝(보상)', c: 'var(--s3)' },
+    ];
+    const rsum = (k) => last7.reduce((a, x) => a + (x[k] || 0), 0);
+    const T = d.totals || {};
+    const row = document.createElement('div'); row.className = 'two'; v.appendChild(row);
+    card(row, '친구 초대', '단계별', (el) => barChart(el, days, RS, true), legend(RS.map((s) => [s.name, s.c])));
+    card(row, '초대·리뷰', range === 1 ? '어제·오늘' : '최근 7일', (el) => {
+      el.innerHTML = `<div class="split-legend num">
+        <div><div class="lb">초대 보냄</div><div class="v">${fmt(rsum('ref_send'))}</div></div>
+        <div><div class="lb">초대로 들어옴</div><div class="v">${fmt(rsum('ref_new'))}</div></div>
+        <div><div class="lb">리뷰 창</div><div class="v">${fmt(rsum('review_ask'))}</div></div>
+      </div>
+      <div class="split-legend num" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--grid)">
+        <div><div class="lb">들어옴 누적</div><div class="v">${fmt(T.ref_total)}</div></div>
+        <div><div class="lb">첫 판 끝 누적</div><div class="v">${fmt(T.ref_ready_total)}</div></div>
+        <div><div class="lb">첫 판까지</div><div class="v">${T.ref_total ? (100 * (T.ref_ready_total || 0) / T.ref_total).toFixed(1) + '%' : '–'}</div></div>
+      </div>`;
+    });
+  }
+
   // 잔존 표
   const rows = d.retention.slice(0, 14);
   card(v, '잔존', '처음 온 날 기준', (el) => {
@@ -473,10 +498,11 @@ function lineChart(el, pts, name) {
   }, () => { $('.cx', el).setAttribute('opacity', 0); $('.pt', el).setAttribute('opacity', 0); });
 }
 
-function barChart(el, rows, series) {
+// group: 쌓지 않고 나란히(단계별로 줄어드는 수: 초대 보냄 → 들어옴 → 첫 판 끝)
+function barChart(el, rows, series, group = false) {
   const w = Math.max(260, el.clientWidth), n = rows.length;
   const val = (s, r) => typeof s.k === 'function' ? s.k(r) : (r[s.k] || 0);
-  const tot = rows.map((r) => series.reduce((a, s) => a + val(s, r), 0));
+  const tot = rows.map((r) => group ? Math.max(...series.map((s) => val(s, r))) : series.reduce((a, s) => a + val(s, r), 0));
   const max = niceMax(Math.max(...tot));
   const step = (w - PAD.l - PAD.r) / n, bw = Math.max(2, Math.min(22, step - (n > 40 ? 1 : 2)));
   const X = (i) => PAD.l + step * i + step / 2;
@@ -484,6 +510,12 @@ function barChart(el, rows, series) {
   const rad = Math.min(4, bw / 2);
   let bars = '';
   rows.forEach((r, i) => {
+    if (group) {
+      const gw = Math.max(2, bw / series.length);
+      series.forEach((s, j) => { const v = val(s, r); if (v <= 0) return; const y1 = Y(v), h = Math.max(1, Y(0) - y1);
+        bars += `<rect x="${X(i) - bw / 2 + gw * j}" y="${y1}" width="${Math.max(1, gw - 1)}" height="${h}" rx="${Math.min(3, gw / 3)}" fill="${s.c}"/>`; });
+      return;
+    }
     let base = 0;
     const segs = series.map((s) => ({ s, v: val(s, r) })).filter((x) => x.v > 0);
     segs.forEach((x, j) => {
