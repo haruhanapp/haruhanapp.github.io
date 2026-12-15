@@ -393,6 +393,32 @@ function renderGame(v, g) {
     }
   }
 
+  // 친구 초대(알까기, 2026-12-12~): 보냄 → 적음 → 첫 판 끝(보상) 흐름
+  if (days.some((x) => x.inv_used != null)) {
+    const isum = (k) => last7.reduce((a, x) => a + (x[k] || 0), 0);
+    const T = d.totals || {};
+    const iv = document.createElement('div'); iv.className = 'two'; v.appendChild(iv);
+    card(iv, '초대로 들어온 사람', '그날 초대한 친구를 적은 새 사람', (el) => barChart(el, days, [{ k: 'inv_used', name: '초대 적음', c: 'var(--s3)' }]));
+    card(iv, '친구 초대', range === 1 ? '어제·오늘' : '최근 7일', (el) => {
+      const used = isum('inv_used'), ready = isum('inv_ready');
+      el.innerHTML = `<div class="split-legend num">
+        <div><div class="lb">초대 보낸 사람</div><div class="v">${fmt(isum('inv_send'))}</div></div>
+        <div><div class="lb">링크로 들어옴</div><div class="v">${fmt(isum('inv_link'))}</div></div>
+        <div><div class="lb">초대 적음</div><div class="v">${fmt(used)}</div></div>
+      </div>
+      <div class="split-legend num" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--grid)">
+        <div><div class="lb">첫 판 끝</div><div class="v">${fmt(ready)}</div></div>
+        <div><div class="lb">첫 판까지 비율</div><div class="v">${used ? pct(100 * ready / used) : '–'}</div></div>
+        <div><div class="lb">준 엽전</div><div class="v">${fmt(isum('inv_coins'))}</div></div>
+      </div>
+      <div class="split-legend num" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--grid)">
+        <div><div class="lb">누적 초대 적음</div><div class="v">${fmt(T.inv_used)}</div></div>
+        <div><div class="lb">누적 첫 판 끝</div><div class="v">${fmt(T.inv_ready)}</div></div>
+        <div><div class="lb">보상 받은 초대자</div><div class="v">${fmt(T.inv_inviters)}</div></div>
+      </div>`;
+    });
+  }
+
   const two = document.createElement('div'); two.className = 'two'; v.appendChild(two);
   card(two, '신규', rangeLb(), (el) => barChart(el, days, [{ k: 'new', name: '신규', c: 'var(--s1)' }]));
   // 2026-12-05: '못 불러옴'(광고 재고 없음·준비 안 됨)을 '중간 이탈'(보다가 닫음)과 나눔
